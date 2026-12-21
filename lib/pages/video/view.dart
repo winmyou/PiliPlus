@@ -50,6 +50,8 @@ import 'package:PiliPlus/pages/video/widgets/player_focus.dart';
 import 'package:PiliPlus/pages/video/widgets/player_menu_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/player_overlay_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/video_cover_layout.dart';
+import 'package:PiliPlus/pages/video/widgets/persistent_clock.dart';
+
 import 'package:PiliPlus/pages/video/widgets/video_header.dart';
 import 'package:PiliPlus/pages/video/widgets/video_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/video_layout_builder.dart';
@@ -1569,6 +1571,17 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         // ),
 
         Obx(_buildSteinEdge),
+        // 常驻时间
+        if (!isPortrait)
+          Positioned(
+            right: 16,
+            top: 52,
+            child: IgnorePointer(
+              child: PersistentClock(
+                controller: videoDetailController.plPlayerController,
+              ),
+            ),
+          ),
 
         ?overlay,
       ],
