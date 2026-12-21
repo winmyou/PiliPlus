@@ -1577,7 +1577,7 @@ class HeaderControlState extends State<HeaderControl>
     return Row(
       mainAxisSize: .min,
       children: [
-        ...timeBatteryWidgets,
+        // ...timeBatteryWidgets,
         if (PlatformUtils.isDesktop)
           Obx(() {
             final isAlwaysOnTop = plPlayerController.isAlwaysOnTop.value;
