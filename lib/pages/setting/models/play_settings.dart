@@ -238,8 +238,8 @@ List<SettingsModel> get playSettings => [
     title: '双击快进/快退时长',
     suffix: 's',
     key: SettingBoxKey.fastForBackwardDuration,
-    values: [5, 10, 15],
-    defaultValue: 10,
+    values: [3, 5, 10, 15],
+    defaultValue: 3,
     isFilter: false,
   ),
   const SwitchModel(
