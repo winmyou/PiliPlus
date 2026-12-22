@@ -8,6 +8,7 @@
 import 'dart:async' show Timer;
 
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/utils/clock_config.dart';
 import 'package:PiliPlus/utils/hms_format.dart';
 import 'package:flutter/widgets.dart';
 import 'package:get/get_state_manager/src/rx_flutter/rx_obx_widget.dart';
@@ -55,8 +56,8 @@ class _PersistentClockState extends State<PersistentClock> {
   @override
   Widget build(BuildContext context) {
     final style = TextStyle(
-      color: widget.color,
-      fontSize: widget.fontSize,
+      color: ClockConfig.color,
+      fontSize: ClockConfig.fontSize,
       fontWeight: FontWeight.w600,
       shadows: const [
         Shadow(blurRadius: 2, color: Color(0xCC000000)),
