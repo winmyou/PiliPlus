@@ -60,6 +60,9 @@ abstract final class ThemeUtils {
     final theme = ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
+      // 遥控器/键盘导航时的焦点底色，暗色主题下也要看得见
+      focusColor: const Color(0x993D7BFF),
+      highlightColor: const Color(0x553D7BFF),
       fontFamily: fontFamily,
       textTheme: textTheme,
       appBarTheme: AppBarTheme(
