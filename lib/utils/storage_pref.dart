@@ -608,7 +608,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.enableDragSubtitle, defaultValue: false);
 
   static int get fastForBackwardDuration =>
-      _setting.get(SettingBoxKey.fastForBackwardDuration, defaultValue: 10);
+      _setting.get(SettingBoxKey.fastForBackwardDuration, defaultValue: 3);
 
   static bool get recordSearchHistory =>
       _setting.get(SettingBoxKey.recordSearchHistory, defaultValue: true);
