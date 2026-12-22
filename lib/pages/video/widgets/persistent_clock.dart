@@ -38,6 +38,8 @@ class _PersistentClockState extends State<PersistentClock> {
   @override
   void initState() {
     super.initState();
+    // 打开播放页时再兜底生成一次配置文件
+    ClockConfig.ensureFile();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       final next = _clockFormat.format(DateTime.now());
       if (mounted && next != _now) {
