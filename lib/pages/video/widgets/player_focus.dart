@@ -101,6 +101,24 @@ class PlayerFocus extends StatelessWidget {
   bool _handleKey(BuildContext context, KeyEvent event) {
     final key = event.logicalKey;
 
+    // 遥控器播放/暂停键：切换播放状态
+    if (key == LogicalKeyboardKey.mediaPlayPause ||
+        key == LogicalKeyboardKey.mediaPlay ||
+        key == LogicalKeyboardKey.mediaPause) {
+      if (event is KeyDownEvent && hasPlayer) {
+        plPlayerController.onDoubleTapCenter();
+      }
+      return true;
+    }
+
+    // 遥控器 OK 键：唤出/收起控制条
+    if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
+      if (event is KeyDownEvent) {
+        plPlayerController.controls = !plPlayerController.showControls.value;
+      }
+      return true;
+    }
+
     final isKeyQ = key == LogicalKeyboardKey.keyQ;
     if (isKeyQ || key == LogicalKeyboardKey.keyR) {
       if (HardwareKeyboard.instance.isMetaPressed) {
