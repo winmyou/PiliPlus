@@ -2,14 +2,18 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 /// 常驻时间显示的运行期配置。
 ///
-/// 首次启动会在 App 外部私有目录生成 `clock.json`：
-/// `/storage/emulated/0/Android/data/<包名>/files/clock.json`
+/// 读取顺序（先找到哪个用哪个）：
+///   1. `/storage/emulated/0/PiliPlus/clock.json`  公共目录，任何文件管理器都能改
+///   2. `/storage/emulated/0/Android/data/<包名>/files/clock.json`  私有目录，需 ADB
 ///
-/// 用文件管理器（NP/MT）改这个文件后，重启 App 生效，不需要重新打包。
+/// 两个都不存在时，会尝试在公共目录生成模板；写不进去再退到私有目录。
+/// 改完文件重启 App 生效，不需要重新打包。覆盖安装不会清除这两个位置的文件。
+///
 /// 字段说明：
 ///   enabled  : true/false，是否显示
 ///   top      : 距离画面顶部的像素，默认 5
@@ -23,7 +27,7 @@ class ClockConfig {
   static Color color = const Color(0xFF00E676);
   static String align = 'center';
 
-  /// 配置文件绝对路径，供提示用。
+  /// 实际生效的配置文件路径，供排查用。
   static String? filePath;
 
   static const String _sample = '''{
@@ -36,20 +40,51 @@ class ClockConfig {
 
   static Future<void> load() async {
     try {
-      String? dir;
+      final candidates = <File>[];
+
+      Directory? priv;
       if (Platform.isAndroid) {
-        dir = (await getExternalStorageDirectory())?.path;
+        priv = await getExternalStorageDirectory();
       } else {
-        dir = (await getApplicationSupportDirectory()).path;
+        priv = await getApplicationSupportDirectory();
       }
-      if (dir == null) return;
-      final f = File('$dir/clock.json');
-      filePath = f.path;
-      if (!f.existsSync()) {
-        await f.writeAsString(_sample, flush: true);
-        return;
+
+      if (priv != null) {
+        // /storage/emulated/0/Android/data/<pkg>/files -> /storage/emulated/0
+        var root = priv.path;
+        for (var i = 0; i < 4; i++) {
+          root = p.dirname(root);
+        }
+        candidates.add(File(p.join(root, 'PiliPlus', 'clock.json')));
+        candidates.add(File(p.join(priv.path, 'clock.json')));
       }
-      final raw = await f.readAsString();
+
+      File? target;
+      for (final f in candidates) {
+        if (f.existsSync()) {
+          target = f;
+          break;
+        }
+      }
+
+      if (target == null) {
+        // 首次运行：先尝试公共目录，失败再退私有目录
+        for (final f in candidates) {
+          try {
+            await f.parent.create(recursive: true);
+            await f.writeAsString(_sample, flush: true);
+            target = f;
+            break;
+          } catch (_) {
+            continue;
+          }
+        }
+      }
+
+      if (target == null) return;
+      filePath = target.path;
+
+      final raw = await target.readAsString();
       final m = jsonDecode(raw);
       if (m is! Map) return;
       if (m['enabled'] is bool) {
