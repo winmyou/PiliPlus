@@ -112,6 +112,8 @@ void main() async {
     CacheManager.ensureInitialized(),
     ?FontUtils.init(),
   ]);
+  // 兜底：权限/目录就绪后再尝试生成 clock.json
+  Future.delayed(const Duration(seconds: 3), ClockConfig.ensureFile);
   Get
     ..lazyPut(AccountService.new)
     ..lazyPut(DownloadService.new);
