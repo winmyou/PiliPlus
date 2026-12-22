@@ -10,11 +10,7 @@ import 'package:PiliPlus/utils/storage.dart';
 import 'package:PiliPlus/utils/storage_key.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/services.dart'
-    show
-        KeyDownEvent,
-        KeyUpEvent,
-        LogicalKeyboardKey,
-        HardwareKeyboard;
+    show KeyDownEvent, KeyUpEvent, LogicalKeyboardKey, HardwareKeyboard;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,34 +44,16 @@ class PlayerFocus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Shortcuts(
-      shortcuts: const <ShortcutActivator, Intent>{
-        SingleActivator(LogicalKeyboardKey.arrowLeft):
-            DirectionalFocusIntent(TraversalDirection.left),
-        SingleActivator(LogicalKeyboardKey.arrowRight):
-            DirectionalFocusIntent(TraversalDirection.right),
-        SingleActivator(LogicalKeyboardKey.arrowUp):
-            DirectionalFocusIntent(TraversalDirection.up),
-        SingleActivator(LogicalKeyboardKey.arrowDown):
-            DirectionalFocusIntent(TraversalDirection.down),
-        SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
+    return Focus(
+      autofocus: true,
+      onKeyEvent: (node, event) {
+        final handled = _handleKey(context, event);
+        if (handled || _shouldHandle(event.logicalKey)) {
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
       },
-      child: Actions(
-        actions: <Type, Action<Intent>>{
-          DirectionalFocusIntent: DirectionalFocusAction(),
-        },
-        child: Focus(
-          autofocus: true,
-          onKeyEvent: (node, event) {
-            final handled = _handleKey(context, event);
-            if (handled) {
-              return KeyEventResult.handled;
-            }
-            return KeyEventResult.ignored;
-          },
-          child: child,
-        ),
-      ),
+      child: child,
     );
   }
 
@@ -122,30 +100,6 @@ class PlayerFocus extends StatelessWidget {
 
   bool _handleKey(BuildContext context, KeyEvent event) {
     final key = event.logicalKey;
-
-    // 控制条显示时：方向键用于在按钮间移动焦点，确认键交给当前焦点控件，
-    // 避免被音量/快进逻辑吃掉。
-    if (!plPlayerController.showControls.value &&
-        (key == LogicalKeyboardKey.select ||
-            key == LogicalKeyboardKey.enter ||
-            key == LogicalKeyboardKey.numpadEnter)) {
-      return true;
-    }
-
-    if (plPlayerController.showControls.value) {
-      if (key == LogicalKeyboardKey.select ||
-          key == LogicalKeyboardKey.enter ||
-          key == LogicalKeyboardKey.numpadEnter ||
-          key == LogicalKeyboardKey.gameButtonA) {
-        return false;
-      }
-      if (key == LogicalKeyboardKey.arrowLeft ||
-          key == LogicalKeyboardKey.arrowRight ||
-          key == LogicalKeyboardKey.arrowUp ||
-          key == LogicalKeyboardKey.arrowDown) {
-        return false;
-      }
-    }
 
     final isKeyQ = key == LogicalKeyboardKey.keyQ;
     if (isKeyQ || key == LogicalKeyboardKey.keyR) {
