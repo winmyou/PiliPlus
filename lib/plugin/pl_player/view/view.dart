@@ -50,6 +50,7 @@ import 'package:PiliPlus/plugin/pl_player/widgets/desktop_header.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/forward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/mpv_convert_webp.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/play_pause_btn.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/time_overlay.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/simple_video_texture.dart';
 import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/cache_manager.dart';
@@ -1329,6 +1330,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         _videoWidget,
 
         ?widget.danmuWidget,
+
+        if (isFullScreen && !isLive)
+          PlayerTimeOverlay(controller: plPlayerController),
 
         if (!isLive)
           Positioned.fill(
