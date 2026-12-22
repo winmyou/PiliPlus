@@ -1574,11 +1574,14 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         // 常驻时间
         if (!isPortrait)
           Positioned(
-            right: 16,
-            top: 52,
+            left: 0,
+            right: 0,
+            top: 10,
             child: IgnorePointer(
-              child: PersistentClock(
-                controller: videoDetailController.plPlayerController,
+              child: Center(
+                child: PersistentClock(
+                  controller: videoDetailController.plPlayerController,
+                ),
               ),
             ),
           ),
