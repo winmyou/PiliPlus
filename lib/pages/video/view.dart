@@ -1576,7 +1576,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           Positioned(
             left: 0,
             right: 0,
-            top: 10,
+            top: 5,
             child: IgnorePointer(
               child: Center(
                 child: PersistentClock(
