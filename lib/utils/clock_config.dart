@@ -7,13 +7,16 @@ import 'package:path_provider/path_provider.dart';
 
 /// 常驻时间显示的运行期配置。
 ///
-/// 读取顺序（先找到哪个用哪个）：
-///   1. `/storage/emulated/0/PiliPlus/clock.json`  公共目录，任何文件管理器都能改
-///   2. `/storage/emulated/0/Android/data/包名/files/clock.json`  私有目录
+/// 配置文件固定放在公共目录：
+///   /storage/emulated/0/PiliPlus/clock.json
 ///
-/// 两个都不存在时会尝试生成模板：启动时先试一次，启动 3 秒后再试一次，
-/// 打开播放页时还会再试一次（那时权限一定已经就绪）。
-/// 改完文件重启 App 生效。覆盖安装不会清除这两处的文件。
+/// 任何文件管理器都能直接改，改完重启 App 生效，不需要重新打包。
+/// 覆盖安装不会清除这个文件。
+///
+/// 旧版本可能把它写在应用私有目录（Android/data/包名/files/clock.json），
+/// 启动时会自动迁移到公共目录，之后只认公共目录那一份。
+///
+/// 生成时机：启动时一次，启动 3 秒后一次，打开播放页时再一次。
 ///
 /// 字段说明：
 ///   enabled  : true/false，是否显示
@@ -34,7 +37,7 @@ class ClockConfig {
   /// /storage/emulated/0
   static String? _root;
 
-  /// 应用外部私有目录，即 Android/data/包名/files
+  /// /storage/emulated/0/Android/data/<包名>/files
   static String? _privPath;
 
   static bool _ensured = false;
@@ -47,18 +50,12 @@ class ClockConfig {
   "align": "center"
 }''';
 
-  static List<File> _candidates() {
-    final list = <File>[];
-    final root = _root;
-    if (root != null) {
-      list.add(File(p.join(root, 'PiliPlus', 'clock.json')));
-    }
-    final priv = _privPath;
-    if (priv != null) {
-      list.add(File(p.join(priv, 'clock.json')));
-    }
-    return list;
-  }
+  static File? get _publicFile => _root == null
+      ? null
+      : File(p.join(_root!, 'PiliPlus', 'clock.json'));
+
+  static File? get _privateFile =>
+      _privPath == null ? null : File(p.join(_privPath!, 'clock.json'));
 
   /// 解析并记录公共目录 / 私有目录。
   static Future<bool> _resolveDirs() async {
@@ -85,15 +82,16 @@ class ClockConfig {
     try {
       if (!await _resolveDirs()) return;
 
-      File? target;
-      for (final f in _candidates()) {
-        if (f.existsSync()) {
-          target = f;
-          break;
+      File? target = _publicFile;
+      if (target == null || !target.existsSync()) {
+        // 公共目录没有：如果私有目录有旧文件，迁移过来
+        final old = _privateFile;
+        if (old != null && old.existsSync()) {
+          target = _migrate(old, _publicFile);
         }
+        target ??= await ensureFile(force: true);
       }
-      target ??= await ensureFile(force: true);
-      if (target == null) return;
+      if (target == null || !target.existsSync()) return;
       filePath = target.path;
 
       final raw = await target.readAsString();
@@ -122,36 +120,46 @@ class ClockConfig {
     }
   }
 
-  /// 确保配置文件存在；已有文件时直接返回它。
-  /// [force] 为 true 时不看 [_ensured]，用于启动阶段。
+  /// 把旧文件内容写到公共目录，返回公共目录的文件；失败返回 null。
+  static File? _migrate(File from, File? to) {
+    if (to == null) return null;
+    try {
+      final dir = to.parent;
+      if (!dir.existsSync()) {
+        dir.createSync(recursive: true);
+      }
+      to.writeAsStringSync(from.readAsStringSync(), flush: true);
+      return to;
+    } catch (e) {
+      debugPrint('clock.json migrate failed: $e');
+      return null;
+    }
+  }
+
+  /// 确保公共目录里的配置文件存在；已存在时直接返回它。
+  /// 公共目录写不进去时不再往私有目录写，避免出现两份互相干扰。
   static Future<File?> ensureFile({bool force = false}) async {
     if (!force && _ensured) return null;
     _ensured = true;
     try {
       if (!await _resolveDirs()) return null;
-      final candidates = _candidates();
-      for (final f in candidates) {
-        try {
-          if (f.existsSync()) return f;
-        } catch (_) {}
+      final pub = _publicFile;
+      if (pub == null) return null;
+      if (pub.existsSync()) {
+        filePath = pub.path;
+        return pub;
       }
-      for (final f in candidates) {
-        try {
-          final dir = f.parent;
-          if (!dir.existsSync()) {
-            dir.createSync(recursive: true);
-          }
-          f.writeAsStringSync(_sample, flush: true);
-          filePath = f.path;
-          return f;
-        } catch (e) {
-          debugPrint('clock.json write failed: ${f.path} $e');
-        }
+      final dir = pub.parent;
+      if (!dir.existsSync()) {
+        dir.createSync(recursive: true);
       }
+      pub.writeAsStringSync(_sample, flush: true);
+      filePath = pub.path;
+      return pub;
     } catch (e) {
-      debugPrint('clock.json ensure error: $e');
+      debugPrint('clock.json ensure failed: $e');
+      return null;
     }
-    return null;
   }
 
   static Color? _parseColor(String s) {
