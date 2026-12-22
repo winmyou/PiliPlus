@@ -9,10 +9,11 @@ import 'package:path_provider/path_provider.dart';
 ///
 /// 读取顺序（先找到哪个用哪个）：
 ///   1. `/storage/emulated/0/PiliPlus/clock.json`  公共目录，任何文件管理器都能改
-///   2. `/storage/emulated/0/Android/data/<包名>/files/clock.json`  私有目录，需 ADB
+///   2. `/storage/emulated/0/Android/data/包名/files/clock.json`  私有目录
 ///
-/// 两个都不存在时，会尝试在公共目录生成模板；写不进去再退到私有目录。
-/// 改完文件重启 App 生效，不需要重新打包。覆盖安装不会清除这两个位置的文件。
+/// 两个都不存在时会尝试生成模板：启动时先试一次，启动 3 秒后再试一次，
+/// 打开播放页时还会再试一次（那时权限一定已经就绪）。
+/// 改完文件重启 App 生效。覆盖安装不会清除这两处的文件。
 ///
 /// 字段说明：
 ///   enabled  : true/false，是否显示
@@ -30,6 +31,14 @@ class ClockConfig {
   /// 实际生效的配置文件路径，供排查用。
   static String? filePath;
 
+  /// /storage/emulated/0
+  static String? _root;
+
+  /// 应用外部私有目录，即 Android/data/包名/files
+  static String? _privPath;
+
+  static bool _ensured = false;
+
   static const String _sample = '''{
   "enabled": true,
   "top": 5,
@@ -38,49 +47,52 @@ class ClockConfig {
   "align": "center"
 }''';
 
+  static List<File> _candidates() {
+    final list = <File>[];
+    final root = _root;
+    if (root != null) {
+      list.add(File(p.join(root, 'PiliPlus', 'clock.json')));
+    }
+    final priv = _privPath;
+    if (priv != null) {
+      list.add(File(p.join(priv, 'clock.json')));
+    }
+    return list;
+  }
+
+  /// 解析并记录公共目录 / 私有目录。
+  static Future<bool> _resolveDirs() async {
+    if (_root != null && _privPath != null) return true;
+    try {
+      final Directory? priv = Platform.isAndroid
+          ? await getExternalStorageDirectory()
+          : await getApplicationSupportDirectory();
+      if (priv == null) return false;
+      _privPath = priv.path;
+      var root = priv.path;
+      for (var i = 0; i < 4; i++) {
+        root = p.dirname(root);
+      }
+      _root = root;
+      return true;
+    } catch (e) {
+      debugPrint('clock.json resolve dirs error: $e');
+      return false;
+    }
+  }
+
   static Future<void> load() async {
     try {
-      final candidates = <File>[];
-
-      Directory? priv;
-      if (Platform.isAndroid) {
-        priv = await getExternalStorageDirectory();
-      } else {
-        priv = await getApplicationSupportDirectory();
-      }
-
-      if (priv != null) {
-        // /storage/emulated/0/Android/data/<pkg>/files -> /storage/emulated/0
-        var root = priv.path;
-        for (var i = 0; i < 4; i++) {
-          root = p.dirname(root);
-        }
-        candidates.add(File(p.join(root, 'PiliPlus', 'clock.json')));
-        candidates.add(File(p.join(priv.path, 'clock.json')));
-      }
+      if (!await _resolveDirs()) return;
 
       File? target;
-      for (final f in candidates) {
+      for (final f in _candidates()) {
         if (f.existsSync()) {
           target = f;
           break;
         }
       }
-
-      if (target == null) {
-        // 首次运行：先尝试公共目录，失败再退私有目录
-        for (final f in candidates) {
-          try {
-            await f.parent.create(recursive: true);
-            await f.writeAsString(_sample, flush: true);
-            target = f;
-            break;
-          } catch (_) {
-            continue;
-          }
-        }
-      }
-
+      target ??= await ensureFile(force: true);
       if (target == null) return;
       filePath = target.path;
 
@@ -108,6 +120,38 @@ class ClockConfig {
     } catch (e) {
       debugPrint('clock.json load error: $e');
     }
+  }
+
+  /// 确保配置文件存在；已有文件时直接返回它。
+  /// [force] 为 true 时不看 [_ensured]，用于启动阶段。
+  static Future<File?> ensureFile({bool force = false}) async {
+    if (!force && _ensured) return null;
+    _ensured = true;
+    try {
+      if (!await _resolveDirs()) return null;
+      final candidates = _candidates();
+      for (final f in candidates) {
+        try {
+          if (f.existsSync()) return f;
+        } catch (_) {}
+      }
+      for (final f in candidates) {
+        try {
+          final dir = f.parent;
+          if (!dir.existsSync()) {
+            dir.createSync(recursive: true);
+          }
+          f.writeAsStringSync(_sample, flush: true);
+          filePath = f.path;
+          return f;
+        } catch (e) {
+          debugPrint('clock.json write failed: ${f.path} $e');
+        }
+      }
+    } catch (e) {
+      debugPrint('clock.json ensure error: $e');
+    }
+    return null;
   }
 
   static Color? _parseColor(String s) {
