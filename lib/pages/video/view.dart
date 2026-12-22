@@ -50,7 +50,6 @@ import 'package:PiliPlus/pages/video/widgets/player_focus.dart';
 import 'package:PiliPlus/pages/video/widgets/player_menu_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/player_overlay_layout.dart';
 import 'package:PiliPlus/pages/video/widgets/video_cover_layout.dart';
-import 'package:PiliPlus/pages/video/widgets/persistent_clock.dart';
 
 import 'package:PiliPlus/pages/video/widgets/video_header.dart';
 import 'package:PiliPlus/pages/video/widgets/video_layout.dart';
@@ -70,7 +69,6 @@ import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/extension/context_ext.dart';
 import 'package:PiliPlus/utils/extension/scroll_controller_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
-import 'package:PiliPlus/utils/clock_config.dart';
 import 'package:PiliPlus/utils/image_utils.dart';
 import 'package:PiliPlus/utils/max_screen_size.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
@@ -1572,28 +1570,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         // ),
 
         Obx(_buildSteinEdge),
-        // 常驻时间（位置/字号/颜色由 files/clock.json 控制）
-        if (!isPortrait && ClockConfig.enabled)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: ClockConfig.top,
-            child: IgnorePointer(
-              child: Align(
-                alignment: ClockConfig.align == 'left'
-                    ? Alignment.centerLeft
-                    : ClockConfig.align == 'right'
-                    ? Alignment.centerRight
-                    : Alignment.center,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: PersistentClock(
-                    controller: videoDetailController.plPlayerController,
-                  ),
-                ),
-              ),
-            ),
-          ),
 
         ?overlay,
       ],
