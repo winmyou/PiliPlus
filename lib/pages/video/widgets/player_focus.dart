@@ -64,9 +64,9 @@ class PlayerFocus extends StatelessWidget {
     final volume = isIncrease
         ? math.min(
             plPlayerController.maxVolume,
-            plPlayerController.volume.value + 0.1,
+            plPlayerController.volume.value + 0.05,
           )
-        : math.max(0.0, plPlayerController.volume.value - 0.1);
+        : math.max(0.0, plPlayerController.volume.value - 0.05);
     plPlayerController.setVolume(volume);
   }
 
