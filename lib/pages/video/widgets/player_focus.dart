@@ -20,7 +20,7 @@ import 'package:material_ui/material_ui.dart';
 final RxInt _remoteMenuIndex = 0.obs;
 final RxBool _remoteMenuOpen = false.obs;
 Timer? _okTimer;
-bool _okLongPressed = false;
+DateTime? _lastOkTime;
 const List<String> _remoteMenuItems = ['倍速', '字幕', '全屏'];
 
 class PlayerFocus extends StatelessWidget {
@@ -65,6 +65,7 @@ class PlayerFocus extends StatelessWidget {
         return KeyEventResult.ignored;
       },
       child: Stack(
+        fit: StackFit.passthrough,
         children: [
           child,
           Obx(() {
@@ -233,24 +234,36 @@ class PlayerFocus extends StatelessWidget {
       return true;
     }
 
-    // 遥控器 OK 键：短按暂停/播放，长按唤出功能菜单
+    // 遥控器 OK 键：单击暂停/播放，长按或双击唤出功能菜单
     if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
       if (event is KeyDownEvent) {
-        _okLongPressed = false;
-        _okTimer?.cancel();
-        _okTimer = Timer(const Duration(milliseconds: 400), () {
-          _okLongPressed = true;
+        final now = DateTime.now();
+        final isDouble =
+            _lastOkTime != null &&
+            now.difference(_lastOkTime!).inMilliseconds < 350;
+        _lastOkTime = now;
+        if (isDouble) {
+          _okTimer?.cancel();
+          _okTimer = null;
+          if (hasPlayer) {
+            plPlayerController.onDoubleTapCenter();
+          }
           _remoteMenuIndex.value = 0;
           _remoteMenuOpen.value = true;
+          return true;
+        }
+        if (hasPlayer) {
+          plPlayerController.onDoubleTapCenter();
           plPlayerController.controls = true;
+        }
+        _okTimer?.cancel();
+        _okTimer = Timer(const Duration(milliseconds: 500), () {
+          _remoteMenuIndex.value = 0;
+          _remoteMenuOpen.value = true;
         });
       } else if (event is KeyUpEvent) {
         _okTimer?.cancel();
         _okTimer = null;
-        if (!_okLongPressed && hasPlayer) {
-          plPlayerController.onDoubleTapCenter();
-          plPlayerController.controls = true;
-        }
       }
       return true;
     }
