@@ -3,6 +3,7 @@ import 'dart:io' show exit, Platform;
 import 'dart:math' as math;
 
 import 'package:PiliPlus/pages/common/common_intro_controller.dart';
+import 'package:PiliPlus/pages/video/controller.dart';
 import 'package:PiliPlus/pages/video/introduction/ugc/controller.dart';
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
@@ -12,7 +13,15 @@ import 'package:collection/collection.dart';
 import 'package:flutter/services.dart'
     show KeyDownEvent, KeyUpEvent, LogicalKeyboardKey, HardwareKeyboard;
 import 'package:flutter_smart_dialog/flutter_smart_dialog.dart';
+import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
+
+/// 遥控器功能菜单状态（单播放页场景，文件级即可）
+final RxInt _remoteMenuIndex = 0.obs;
+final RxBool _remoteMenuOpen = false.obs;
+Timer? _okTimer;
+bool _okLongPressed = false;
+const List<String> _remoteMenuItems = ['倍速', '字幕', '全屏'];
 
 class PlayerFocus extends StatelessWidget {
   const PlayerFocus({
@@ -20,6 +29,7 @@ class PlayerFocus extends StatelessWidget {
     required this.child,
     required this.plPlayerController,
     this.introController,
+    this.videoDetailController,
     required this.onSendDanmaku,
     this.canPlay,
     this.onSkipSegment,
@@ -29,6 +39,7 @@ class PlayerFocus extends StatelessWidget {
   final Widget child;
   final PlPlayerController plPlayerController;
   final CommonIntroController? introController;
+  final VideoDetailController? videoDetailController;
   final VoidCallback onSendDanmaku;
   final ValueGetter<bool>? canPlay;
   final ValueGetter<bool>? onSkipSegment;
@@ -53,7 +64,60 @@ class PlayerFocus extends StatelessWidget {
         }
         return KeyEventResult.ignored;
       },
-      child: child,
+      child: Stack(
+        children: [
+          child,
+          Obx(() {
+            if (!_remoteMenuOpen.value) {
+              return const SizedBox.shrink();
+            }
+            return Positioned(
+              right: 24,
+              top: 56,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.75),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: const Color(0xFF3D7BFF)),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: List.generate(_remoteMenuItems.length, (i) {
+                    final selected = _remoteMenuIndex.value == i;
+                    return Container(
+                      margin: const EdgeInsets.symmetric(vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? const Color(0x993D7BFF)
+                            : Colors.transparent,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        _remoteMenuItems[i],
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: selected
+                              ? FontWeight.bold
+                              : FontWeight.normal,
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
     );
   }
 
@@ -68,6 +132,43 @@ class PlayerFocus extends StatelessWidget {
           )
         : math.max(0.0, plPlayerController.volume.value - 0.05);
     plPlayerController.setVolume(volume);
+  }
+
+  void _execRemoteMenu() {
+    switch (_remoteMenuIndex.value) {
+      case 0:
+        _stepPlaybackSpeed(isIncrease: true);
+        break;
+      case 1:
+        _toggleSubtitle();
+        break;
+      case 2:
+        plPlayerController.triggerFullScreen(
+          status: !plPlayerController.isFullScreen.value,
+        );
+        break;
+    }
+    _remoteMenuOpen.value = false;
+  }
+
+  void _toggleSubtitle() {
+    final c = videoDetailController;
+    if (c == null) {
+      return;
+    }
+    final list = c.subtitles;
+    if (list.isEmpty) {
+      SmartDialog.showToast('本视频无字幕');
+      return;
+    }
+    final cur = c.vttSubtitlesIndex.value;
+    final next = cur < 1
+        ? 1
+        : (cur >= list.length ? 0 : cur + 1);
+    c.setSubtitle(next);
+    SmartDialog.showToast(
+      next == 0 ? '字幕已关闭' : '字幕：${list[next - 1].lan}',
+    );
   }
 
   void _stepPlaybackSpeed({required bool isIncrease}) {
@@ -111,11 +212,45 @@ class PlayerFocus extends StatelessWidget {
       return true;
     }
 
-    // 遥控器 OK 键：暂停/播放 + 唤出控制条
+    // 遥控功能菜单已打开：上下选择、OK 执行、左键关闭
+    if (_remoteMenuOpen.value) {
+      if (event is KeyDownEvent) {
+        if (key == LogicalKeyboardKey.arrowUp) {
+          _remoteMenuIndex.value =
+              (_remoteMenuIndex.value - 1 + _remoteMenuItems.length) %
+              _remoteMenuItems.length;
+        } else if (key == LogicalKeyboardKey.arrowDown) {
+          _remoteMenuIndex.value =
+              (_remoteMenuIndex.value + 1) % _remoteMenuItems.length;
+        } else if (key == LogicalKeyboardKey.arrowLeft ||
+            key == LogicalKeyboardKey.escape) {
+          _remoteMenuOpen.value = false;
+        } else if (key == LogicalKeyboardKey.select ||
+            key == LogicalKeyboardKey.enter) {
+          _execRemoteMenu();
+        }
+      }
+      return true;
+    }
+
+    // 遥控器 OK 键：短按暂停/播放，长按唤出功能菜单
     if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
-      if (event is KeyDownEvent && hasPlayer) {
-        plPlayerController.onDoubleTapCenter();
-        plPlayerController.controls = true;
+      if (event is KeyDownEvent) {
+        _okLongPressed = false;
+        _okTimer?.cancel();
+        _okTimer = Timer(const Duration(milliseconds: 400), () {
+          _okLongPressed = true;
+          _remoteMenuIndex.value = 0;
+          _remoteMenuOpen.value = true;
+          plPlayerController.controls = true;
+        });
+      } else if (event is KeyUpEvent) {
+        _okTimer?.cancel();
+        _okTimer = null;
+        if (!_okLongPressed && hasPlayer) {
+          plPlayerController.onDoubleTapCenter();
+          plPlayerController.controls = true;
+        }
       }
       return true;
     }
