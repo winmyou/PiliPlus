@@ -135,10 +135,27 @@ class PlayerFocus extends StatelessWidget {
     plPlayerController.setVolume(volume);
   }
 
+  /// 非 1 倍速时按一次回到 1 倍；已在 1 倍时升一档
+  void _cyclePlaybackSpeed() {
+    final speed = plPlayerController.playbackSpeed;
+    final list = plPlayerController.speedList;
+    final double next;
+    if ((speed - 1.0).abs() > 0.001) {
+      next = 1.0;
+    } else {
+      next = list.firstWhere((e) => e > 1.001, orElse: () => 1.0);
+    }
+    if ((next - speed).abs() < 0.001) {
+      return;
+    }
+    plPlayerController.setPlaybackSpeed(next);
+    SmartDialog.showToast('${next}x播放');
+  }
+
   void _execRemoteMenu() {
     switch (_remoteMenuIndex.value) {
       case 0:
-        _stepPlaybackSpeed(isIncrease: true);
+        _cyclePlaybackSpeed();
         break;
       case 1:
         _toggleSubtitle();
