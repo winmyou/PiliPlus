@@ -111,10 +111,11 @@ class PlayerFocus extends StatelessWidget {
       return true;
     }
 
-    // 遥控器 OK 键：唤出/收起控制条
+    // 遥控器 OK 键：暂停/播放 + 唤出控制条
     if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
-      if (event is KeyDownEvent) {
-        plPlayerController.controls = !plPlayerController.showControls.value;
+      if (event is KeyDownEvent && hasPlayer) {
+        plPlayerController.onDoubleTapCenter();
+        plPlayerController.controls = true;
       }
       return true;
     }
