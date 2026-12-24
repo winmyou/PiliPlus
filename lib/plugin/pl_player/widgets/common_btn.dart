@@ -1,5 +1,7 @@
 import 'package:PiliPlus/plugin/pl_player/widgets/bar_focus.dart';
 import 'package:PiliPlus/utils/feed_back.dart';
+import 'package:flutter/services.dart'
+    show KeyDownEvent, KeyUpEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 class ComBtn extends StatefulWidget {
