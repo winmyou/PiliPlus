@@ -433,7 +433,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late bool enableAutoLongPressSpeed = Pref.enableAutoLongPressSpeed;
   late final showControlDuration = Pref.enableLongShowControl
       ? const Duration(seconds: 30)
-      : const Duration(seconds: 3);
+      : const Duration(seconds: 5);
   // 字幕
   late double subtitleFontScale = Pref.subtitleFontScale;
   late double subtitleFontScaleFS = Pref.subtitleFontScaleFS;
