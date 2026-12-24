@@ -25,7 +25,7 @@ import 'package:path_provider/path_provider.dart';
 ///   color    : 颜色，"#00E676" 这种十六进制
 ///   align    : "center" / "left" / "right"，水平位置
 class ClockConfig {
-  static bool enabled = true;
+  static bool enabled = false;
   static double top = 5;
   static double fontSize = 14;
   static Color color = const Color(0xFF00E676);
@@ -43,7 +43,7 @@ class ClockConfig {
   static bool _ensured = false;
 
   static const String _sample = '''{
-  "enabled": true,
+  "enabled": false,
   "top": 5,
   "fontSize": 14,
   "color": "#00E676",
@@ -97,9 +97,8 @@ class ClockConfig {
       final raw = await target.readAsString();
       final m = jsonDecode(raw);
       if (m is! Map) return;
-      if (m['enabled'] is bool) {
-        enabled = m['enabled'] as bool;
-      }
+      // 内置时钟已由独立叠加工具「播放信息」负责，这里强制关闭，避免画面出现两份时间
+      enabled = false;
       if (m['top'] is num) {
         top = (m['top'] as num).toDouble();
       }

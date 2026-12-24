@@ -47,6 +47,7 @@ import 'package:PiliPlus/plugin/pl_player/widgets/backward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/bar_focus.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/bottom_control.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/menu_btn.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/desktop_header.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/forward_seek.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/mpv_convert_webp.dart';
@@ -568,11 +569,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       BottomControlType.fit => Obx(
         () {
           final fit = plPlayerController.videoFit.value;
-          return PopupMenuButton<VideoFitType>(
+          return MenuBtn<VideoFitType>(
             tooltip: '画面比例',
-            requestFocus: false,
             initialValue: fit,
-            color: Colors.black.withValues(alpha: 0.8),
             itemBuilder: (context) {
               return VideoFitType.values
                   .map(
@@ -653,11 +652,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         () {
           if (videoDetailController.subtitles.isNotEmpty) {
             final val = videoDetailController.vttSubtitlesIndex.value;
-            return PopupMenuButton<int>(
+            return MenuBtn<int>(
               tooltip: '字幕',
-              requestFocus: false,
               initialValue: val,
-              color: Colors.black.withValues(alpha: 0.8),
               itemBuilder: (context) {
                 return [
                   PopupMenuItem<int>(
@@ -710,11 +707,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
 
       /// 播放速度
       BottomControlType.speed => Obx(
-        () => PopupMenuButton<double>(
+        () => MenuBtn<double>(
           tooltip: '倍速',
-          requestFocus: false,
           initialValue: plPlayerController.playbackSpeed,
-          color: Colors.black.withValues(alpha: 0.8),
           itemBuilder: (context) {
             return plPlayerController.speedList
                 .map(
@@ -747,11 +742,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         () {
           final currentVideoQa = videoDetailController.currentVideoQa.value;
           if (currentVideoQa == null) return const SizedBox.shrink();
-          return PopupMenuButton<int>(
+          return MenuBtn<int>(
             tooltip: '画质',
-            requestFocus: false,
             initialValue: currentVideoQa.code,
-            color: Colors.black.withValues(alpha: 0.8),
             itemBuilder: (context) {
               final videoInfo = videoDetailController.data;
               if (videoInfo.dash == null) return const [];
