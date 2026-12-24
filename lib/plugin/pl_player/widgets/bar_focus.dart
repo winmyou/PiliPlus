@@ -1,7 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 /// 底部控制条按钮的焦点注册表。
-/// 按构建顺序（即屏幕从左到右）登记 FocusNode，方向键移动时首尾循环。
+/// 移动时按屏幕横坐标排序（固定链表），方向键逐格步进、首尾循环，
+/// 不依赖构建顺序，按钮重建也不会打乱次序。
 class BarFocusRegistry {
   final List<FocusNode> nodes = <FocusNode>[];
 
@@ -37,36 +38,65 @@ class BarFocusRegistry {
 
   void clear() => nodes.clear();
 
-  FocusNode? get first => nodes.isEmpty ? null : nodes.first;
-  FocusNode? get last => nodes.isEmpty ? null : nodes.last;
+  /// 按屏幕横坐标排序后的固定链表
+  List<FocusNode> ordered() {
+    final list = <FocusNode>[];
+    for (final node in nodes) {
+      if (node.context == null) continue;
+      final box = node.context!.findRenderObject();
+      if (box is RenderBox && box.hasSize) list.add(node);
+    }
+    list.sort((a, b) {
+      final ra = a.context?.findRenderObject();
+      final rb = b.context?.findRenderObject();
+      if (ra is! RenderBox || rb is! RenderBox) return 0;
+      return ra
+          .localToGlobal(Offset.zero)
+          .dx
+          .compareTo(rb.localToGlobal(Offset.zero).dx);
+    });
+    return list;
+  }
+
+  FocusNode? get first {
+    final list = ordered();
+    return list.isEmpty ? null : list.first;
+  }
+
+  FocusNode? get last {
+    final list = ordered();
+    return list.isEmpty ? null : list.last;
+  }
 
   bool contains(FocusNode? node) => node != null && nodes.contains(node);
 
   void focusFirst() {
-    if (nodes.isEmpty) return;
-    nodes.first.requestFocus();
+    final node = first;
+    if (node != null) node.requestFocus();
   }
 
-  /// 向右移动，到末尾回到开头
+  /// 向右移动一格，到末尾回到开头
   void moveNext(FocusNode? current) {
-    if (nodes.isEmpty) return;
-    final i = current == null ? -1 : nodes.indexOf(current);
+    final list = ordered();
+    if (list.isEmpty) return;
+    final i = current == null ? -1 : list.indexOf(current);
     if (i < 0) {
-      nodes.first.requestFocus();
+      list.first.requestFocus();
       return;
     }
-    nodes[(i + 1) % nodes.length].requestFocus();
+    list[(i + 1) % list.length].requestFocus();
   }
 
-  /// 向左移动，到开头回到末尾
+  /// 向左移动一格，到开头回到末尾
   void movePrev(FocusNode? current) {
-    if (nodes.isEmpty) return;
-    final i = current == null ? 0 : nodes.indexOf(current);
+    final list = ordered();
+    if (list.isEmpty) return;
+    final i = current == null ? 0 : list.indexOf(current);
     if (i < 0) {
-      nodes.last.requestFocus();
+      list.last.requestFocus();
       return;
     }
-    nodes[(i - 1 + nodes.length) % nodes.length].requestFocus();
+    list[(i - 1 + list.length) % list.length].requestFocus();
   }
 }
 
