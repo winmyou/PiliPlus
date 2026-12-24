@@ -66,6 +66,8 @@ class _ComBtnState extends State<ComBtn> {
     if (key == LogicalKeyboardKey.select ||
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.gameButtonA) {
+      // 控制条已收起：把 OK 交还原播放页（继续播放/暂停）
+      if (_registry?.visible == false) return KeyEventResult.ignored;
       if (event is KeyDownEvent) {
         feedBack();
         widget.onTap?.call();
@@ -77,6 +79,8 @@ class _ComBtnState extends State<ComBtn> {
 
   @override
   Widget build(BuildContext context) {
+    // 每帧按当前渲染顺序刷新焦点链表，隐藏的按钮会在读取时被过滤掉
+    _registry?.register(_node);
     Widget child = SizedBox(
       width: widget.width,
       height: widget.height,

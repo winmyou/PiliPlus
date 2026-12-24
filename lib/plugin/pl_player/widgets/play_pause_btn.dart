@@ -91,6 +91,8 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
 
   @override
   Widget build(BuildContext context) {
+    // 每帧按当前渲染顺序刷新焦点链表，隐藏的按钮会在读取时被过滤掉
+    _registry?.register(_node);
     return Focus(
       focusNode: _node,
       onKeyEvent: _onKey,

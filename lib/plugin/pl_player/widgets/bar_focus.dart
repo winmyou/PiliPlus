@@ -9,6 +9,10 @@ class BarFocusRegistry {
   /// 控制条收起后，焦点交还给播放页外层节点
   FocusNode? returnNode;
 
+  /// 控制条当前是否展开。收起时即使焦点残留在按钮上，按钮也不接管 OK 键，
+  /// 保证“从剧集页返回全屏后按 OK 是继续播放，而不是又打开剧集页”。
+  bool visible = true;
+
   bool release() {
     final primary = FocusManager.instance.primaryFocus;
     if (primary != null && nodes.contains(primary)) {
@@ -28,8 +32,11 @@ class BarFocusRegistry {
     return primary != null && nodes.contains(primary);
   }
 
+  /// 每帧按实际构建顺序登记：已存在的先移除再追加，
+  /// 这样链表顺序始终等于控制条当前的渲染顺序（按钮显隐、顺序调整都会跟随）。
   void register(FocusNode node) {
-    if (!nodes.contains(node)) nodes.add(node);
+    nodes.remove(node);
+    nodes.add(node);
   }
 
   void unregister(FocusNode node) {
@@ -38,23 +45,17 @@ class BarFocusRegistry {
 
   void clear() => nodes.clear();
 
-  /// 按屏幕横坐标排序后的固定链表
+  /// 当前真正渲染出来的可见按钮，按渲染顺序排列（隐藏的自动跳过）
   List<FocusNode> ordered() {
     final list = <FocusNode>[];
     for (final node in nodes) {
-      if (node.context == null) continue;
-      final box = node.context!.findRenderObject();
-      if (box is RenderBox && box.hasSize) list.add(node);
+      final ctx = node.context;
+      if (ctx == null || !ctx.mounted) continue;
+      final box = ctx.findRenderObject();
+      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
+      if (box.size.width <= 0 || box.size.height <= 0) continue;
+      list.add(node);
     }
-    list.sort((a, b) {
-      final ra = a.context?.findRenderObject();
-      final rb = b.context?.findRenderObject();
-      if (ra is! RenderBox || rb is! RenderBox) return 0;
-      return ra
-          .localToGlobal(Offset.zero)
-          .dx
-          .compareTo(rb.localToGlobal(Offset.zero).dx);
-    });
     return list;
   }
 

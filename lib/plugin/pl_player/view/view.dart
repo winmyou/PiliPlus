@@ -848,6 +848,9 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       if (!plPlayerController.isDesktopPip) .fullscreen,
     ];
     return Obx(() {
+      // 让按钮知道控制条当前是否展开：收起后按钮不再接管 OK 键
+      plPlayerController.barFocus.visible =
+          plPlayerController.showControls.value;
       if (!plPlayerController.showControls.value) {
         final barFocus = plPlayerController.barFocus;
         if (barFocus.hasFocus()) {

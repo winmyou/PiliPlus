@@ -256,7 +256,8 @@ class PlayerFocus extends StatelessWidget {
 
     // 遥控器 OK 键：直接播放/暂停，不移动焦点（焦点在控制条按钮上时由按钮自己处理）
     if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
-      if (plPlayerController.barFocus.hasFocus()) {
+      if (plPlayerController.barFocus.hasFocus() &&
+          plPlayerController.showControls.value) {
         return false;
       }
       if (event is KeyDownEvent) {
