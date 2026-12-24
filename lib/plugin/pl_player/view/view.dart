@@ -44,6 +44,7 @@ import 'package:PiliPlus/plugin/pl_player/models/gesture_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/app_bar_ani.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/backward_seek.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/bar_focus.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/bottom_control.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/common_btn.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/desktop_header.dart';
@@ -853,16 +854,29 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
       if (isNotFileSource && flag) .qa,
       if (!plPlayerController.isDesktopPip) .fullscreen,
     ];
-    return PlayerBar(
-      left: Row(
-        mainAxisSize: .min,
-        children: userSpecifyItemLeft.map(progressWidget).toList(),
-      ),
-      right: Row(
-        mainAxisSize: .min,
-        children: userSpecifyItemRight.map(progressWidget).toList(),
-      ),
-    );
+    return Obx(() {
+      if (!plPlayerController.showControls.value) {
+        final barFocus = plPlayerController.barFocus;
+        if (barFocus.hasFocus()) {
+          WidgetsBinding.instance.addPostFrameCallback(
+            (_) => barFocus.release(),
+          );
+        }
+      }
+      return BarFocusScope(
+        registry: plPlayerController.barFocus,
+        child: PlayerBar(
+          left: Row(
+            mainAxisSize: .min,
+            children: userSpecifyItemLeft.map(progressWidget).toList(),
+          ),
+          right: Row(
+            mainAxisSize: .min,
+            children: userSpecifyItemRight.map(progressWidget).toList(),
+          ),
+        ),
+      );
+    });
   }
 
   PlPlayerController get plPlayerController => widget.plPlayerController;

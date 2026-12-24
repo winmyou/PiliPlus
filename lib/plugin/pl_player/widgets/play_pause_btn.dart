@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:PiliPlus/plugin/pl_player/controller.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/bar_focus.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:media_kit/media_kit.dart';
 
@@ -40,28 +41,83 @@ class PlayOrPauseButtonState extends State<PlayOrPauseButton>
     });
   }
 
+  final FocusNode _node = FocusNode(debugLabel: 'PlayOrPause');
+  BarFocusRegistry? _registry;
+  bool _focused = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final registry = BarFocusScope.maybeOf(context);
+    if (registry != null && registry != _registry) {
+      _registry?.unregister(_node);
+      _registry = registry;
+      registry.register(_node);
+    }
+  }
+
   @override
   void dispose() {
+    _registry?.unregister(_node);
+    _node.dispose();
     subscription.cancel();
     controller.dispose();
     super.dispose();
   }
 
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (_registry == null) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      if (event is KeyDownEvent) _registry?.movePrev(_node);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      if (event is KeyDownEvent) _registry?.moveNext(_node);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.gameButtonA) {
+      if (event is KeyDownEvent) {
+        widget.plPlayerController.onDoubleTapCenter();
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: 42,
-      height: 34,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.plPlayerController.onDoubleTapCenter,
-        child: Center(
-          child: AnimatedIcon(
-            semanticLabel: player.state.playing ? '暂停' : '播放',
-            progress: controller,
-            icon: AnimatedIcons.play_pause,
-            color: Colors.white,
-            size: 20,
+    return Focus(
+      focusNode: _node,
+      onKeyEvent: _onKey,
+      onFocusChange: (value) {
+        if (_focused != value) {
+          setState(() => _focused = value);
+        }
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        decoration: BoxDecoration(
+          color: _focused ? const Color(0x993D7BFF) : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: SizedBox(
+          width: 42,
+          height: 34,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: widget.plPlayerController.onDoubleTapCenter,
+            child: Center(
+              child: AnimatedIcon(
+                semanticLabel: player.state.playing ? '暂停' : '播放',
+                progress: controller,
+                icon: AnimatedIcons.play_pause,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
           ),
         ),
       ),

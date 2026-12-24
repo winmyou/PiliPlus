@@ -23,6 +23,9 @@ Timer? _okTimer;
 DateTime? _lastOkTime;
 const List<String> _remoteMenuItems = ['倍速', '字幕', '全屏'];
 
+/// 播放页外层按键焦点（控制条收起后交还给它）
+final FocusNode _pageFocusNode = FocusNode(debugLabel: 'PlayerPage');
+
 class PlayerFocus extends StatelessWidget {
   const PlayerFocus({
     super.key,
@@ -55,7 +58,9 @@ class PlayerFocus extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    plPlayerController.barFocus.returnNode = _pageFocusNode;
     return Focus(
+      focusNode: _pageFocusNode,
       autofocus: true,
       onKeyEvent: (node, event) {
         final handled = _handleKey(context, event);
@@ -251,7 +256,7 @@ class PlayerFocus extends StatelessWidget {
       return true;
     }
 
-    // 遥控器 OK 键：单击暂停/播放，长按或双击唤出功能菜单
+    // 遥控器 OK 键：单击唤出控制条并选中第一个按钮；双击打开遥控菜单
     if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
       if (event is KeyDownEvent) {
         final now = DateTime.now();
@@ -262,27 +267,49 @@ class PlayerFocus extends StatelessWidget {
         if (isDouble) {
           _okTimer?.cancel();
           _okTimer = null;
-          if (hasPlayer) {
-            plPlayerController.onDoubleTapCenter();
-          }
+          // 菜单接管按键，先收起控制条并把焦点交还外层
+          plPlayerController.controls = false;
+          plPlayerController.barFocus.release();
           _remoteMenuIndex.value = 0;
           _remoteMenuOpen.value = true;
           return true;
         }
-        if (hasPlayer) {
-          plPlayerController.onDoubleTapCenter();
-          plPlayerController.controls = true;
-        }
-        _okTimer?.cancel();
-        _okTimer = Timer(const Duration(milliseconds: 500), () {
-          _remoteMenuIndex.value = 0;
-          _remoteMenuOpen.value = true;
-        });
+        // 单击：唤出控制条，焦点落到第一个按钮
+        plPlayerController.controls = true;
+        plPlayerController.barFocus.focusFirst();
       } else if (event is KeyUpEvent) {
         _okTimer?.cancel();
         _okTimer = null;
       }
       return true;
+    }
+
+    // 控制条展开时：音量上 / 返回键收起控制条，左右键在按钮间移动
+    if (plPlayerController.showControls.value) {
+      if (key == LogicalKeyboardKey.arrowUp ||
+          key == LogicalKeyboardKey.escape ||
+          key == LogicalKeyboardKey.goBack) {
+        if (event is KeyDownEvent) {
+          plPlayerController.controls = false;
+          plPlayerController.barFocus.release();
+        }
+        return true;
+      }
+      if (key == LogicalKeyboardKey.arrowLeft ||
+          key == LogicalKeyboardKey.arrowRight) {
+        if (event is KeyDownEvent) {
+          if (key == LogicalKeyboardKey.arrowLeft) {
+            plPlayerController.barFocus.movePrev(
+              FocusManager.instance.primaryFocus,
+            );
+          } else {
+            plPlayerController.barFocus.moveNext(
+              FocusManager.instance.primaryFocus,
+            );
+          }
+        }
+        return true;
+      }
     }
 
     final isKeyQ = key == LogicalKeyboardKey.keyQ;

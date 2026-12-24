@@ -29,6 +29,7 @@ import 'package:PiliPlus/plugin/pl_player/models/play_status.dart';
 import 'package:PiliPlus/plugin/pl_player/models/video_fit_type.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/danmaku_options.dart';
 import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
+import 'package:PiliPlus/plugin/pl_player/widgets/bar_focus.dart';
 import 'package:PiliPlus/plugin/pl_player/widgets/screenshot_layout.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/accounts.dart';
@@ -122,6 +123,9 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   final RxDouble brightness = (-1.0).obs;
 
   final RxBool showControls = false.obs;
+
+  /// 底部控制条按钮的焦点注册表（遥控器方向键导航用）
+  final BarFocusRegistry barFocus = BarFocusRegistry();
 
   final RxBool showBrightnessStatus = false.obs;
 

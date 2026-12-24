@@ -1,6 +1,8 @@
+import 'package:PiliPlus/plugin/pl_player/widgets/bar_focus.dart';
+import 'package:PiliPlus/utils/feed_back.dart';
 import 'package:material_ui/material_ui.dart';
 
-class ComBtn extends StatelessWidget {
+class ComBtn extends StatefulWidget {
   final Widget icon;
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -21,20 +23,90 @@ class ComBtn extends StatelessWidget {
   });
 
   @override
+  State<ComBtn> createState() => _ComBtnState();
+}
+
+class _ComBtnState extends State<ComBtn> {
+  late final FocusNode _node = FocusNode(debugLabel: 'ComBtn');
+  BarFocusRegistry? _registry;
+  bool _focused = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final registry = BarFocusScope.maybeOf(context);
+    if (registry != null && registry != _registry) {
+      _registry?.unregister(_node);
+      _registry = registry;
+      registry.register(_node);
+    }
+  }
+
+  @override
+  void dispose() {
+    _registry?.unregister(_node);
+    _node.dispose();
+    super.dispose();
+  }
+
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    // 不在控制条场景（无注册表）时不影响其它页面的按键行为
+    if (_registry == null) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      if (event is KeyDownEvent) _registry?.movePrev(_node);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      if (event is KeyDownEvent) _registry?.moveNext(_node);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.select ||
+        key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.gameButtonA) {
+      if (event is KeyDownEvent) {
+        feedBack();
+        widget.onTap?.call();
+      }
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final child = SizedBox(
-      width: width,
-      height: height,
+    Widget child = SizedBox(
+      width: widget.width,
+      height: widget.height,
       child: GestureDetector(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        onSecondaryTap: onSecondaryTap,
+        onTap: widget.onTap,
+        onLongPress: widget.onLongPress,
+        onSecondaryTap: widget.onSecondaryTap,
         behavior: HitTestBehavior.opaque,
-        child: icon,
+        child: widget.icon,
       ),
     );
-    if (tooltip != null) {
-      return Tooltip(message: tooltip, child: child);
+
+    child = Focus(
+      focusNode: _node,
+      onKeyEvent: _onKey,
+      onFocusChange: (value) {
+        if (_focused != value) {
+          setState(() => _focused = value);
+        }
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        decoration: BoxDecoration(
+          color: _focused ? const Color(0x993D7BFF) : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: child,
+      ),
+    );
+
+    if (widget.tooltip != null) {
+      return Tooltip(message: widget.tooltip!, child: child);
     }
     return child;
   }
