@@ -274,7 +274,10 @@ class PlayerFocus extends StatelessWidget {
           _remoteMenuOpen.value = true;
           return true;
         }
-        // 单击：唤出控制条，焦点落到第一个按钮
+        // 单击：暂停/继续播放，同时唤出控制条，焦点落到第一个按钮（播放/暂停）
+        if (hasPlayer) {
+          plPlayerController.onDoubleTapCenter();
+        }
         plPlayerController.controls = true;
         plPlayerController.barFocus.focusFirst();
       } else if (event is KeyUpEvent) {
