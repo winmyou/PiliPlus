@@ -1,9 +1,14 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:PiliPlus/utils/storage.dart';
+import 'package:PiliPlus/utils/storage_key.dart';
+import 'package:PiliPlus/utils/storage_pref.dart';
 
 /// 常驻时间显示的运行期配置。
 ///
@@ -25,9 +30,61 @@ import 'package:path_provider/path_provider.dart';
 ///   color    : 颜色，"#00E676" 这种十六进制
 ///   align    : "center" / "left" / "right"，水平位置
 class ClockConfig {
-  static bool enabled = false;
+  /// 开关状态，设置页与播放页共用，变化即时生效
+  static final RxBool enabledRx = true.obs;
+
+  static bool get enabled => enabledRx.value;
+
+  /// 设置页开关调用：写设置、写 json、立刻生效
+  static Future<void> setEnabled(bool value) async {
+    enabledRx.value = value;
+    try {
+      await GStorage.setting.put(SettingBoxKey.showPersistentClock, value);
+    } catch (e) {
+      debugPrint('clock.json save setting error: $e');
+    }
+    unawaited(_writeJson());
+  }
+
+  static Future<void> _writeJson() async {
+    try {
+      final f = await ensureFile(force: true) ?? _publicFile;
+      if (f == null || !f.existsSync()) return;
+      Map<String, dynamic> m;
+      try {
+        final raw = jsonDecode(await f.readAsString());
+        m = raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+      } catch (_) {
+        m = <String, dynamic>{};
+      }
+      m['enabled'] = enabledRx.value;
+      m['top'] = top;
+      m['fontSize'] = fontSize;
+      m['color'] =
+          '#${color.toARGB32().toRadixString(16).padLeft(8, '0').substring(2).toUpperCase()}';
+      m['align'] = align;
+      f.writeAsStringSync(jsonEncode(m), flush: true);
+    } catch (e) {
+      debugPrint('clock.json write error: $e');
+    }
+  }
   static double top = 5;
-  static double fontSize = 14;
+
+  /// 字号，设置页可调，播放页即时生效
+  static final RxDouble fontSizeRx = 28.0.obs;
+
+  static double get fontSize => fontSizeRx.value;
+
+  /// 设置页改字号：写设置、立刻生效
+  static Future<void> setFontSize(double value) async {
+    fontSizeRx.value = value;
+    try {
+      await GStorage.setting.put(SettingBoxKey.clockFontSize, value);
+    } catch (e) {
+      debugPrint('clock.json save fontSize error: $e');
+    }
+    unawaited(_writeJson());
+  }
   static Color color = const Color(0xFF00E676);
   static String align = 'center';
 
@@ -43,9 +100,9 @@ class ClockConfig {
   static bool _ensured = false;
 
   static const String _sample = '''{
-  "enabled": false,
+  "enabled": true,
   "top": 5,
-  "fontSize": 14,
+  "fontSize": 28,
   "color": "#00E676",
   "align": "center"
 }''';
@@ -97,14 +154,13 @@ class ClockConfig {
       final raw = await target.readAsString();
       final m = jsonDecode(raw);
       if (m is! Map) return;
-      // 内置时钟已由独立叠加工具「播放信息」负责，这里强制关闭，避免画面出现两份时间
-      enabled = false;
+      enabledRx.value = Pref.showPersistentClock;
+      fontSizeRx.value = Pref.clockFontSize;
       if (m['top'] is num) {
         top = (m['top'] as num).toDouble();
       }
-      if (m['fontSize'] is num) {
-        fontSize = (m['fontSize'] as num).toDouble();
-      }
+      // 字号由设置页控制，忽略旧配置文件里的旧值
+      fontSizeRx.value = Pref.clockFontSize;
       if (m['color'] is String) {
         color = _parseColor(m['color'] as String) ?? color;
       }

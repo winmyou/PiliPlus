@@ -1573,27 +1573,32 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         // ),
 
         Obx(_buildSteinEdge),
-        // 常驻时间（位置/字号/颜色由 files/clock.json 控制）
-        if (!isPortrait && ClockConfig.enabled)
-          Positioned(
-            left: 0,
-            right: 0,
-            top: ClockConfig.top,
-            child: IgnorePointer(
-              child: Align(
-                alignment: ClockConfig.align == 'left'
-                    ? Alignment.centerLeft
-                    : ClockConfig.align == 'right'
-                    ? Alignment.centerRight
-                    : Alignment.center,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: PersistentClock(
-                    controller: videoDetailController.plPlayerController,
-                  ),
-                ),
-              ),
-            ),
+        // 常驻时间（开关/字号在 设置-播放器设置，位置颜色由 files/clock.json 控制）
+        if (!isPortrait)
+          Obx(
+            () => ClockConfig.enabledRx.value
+                ? Positioned(
+                    left: 0,
+                    right: 0,
+                    top: ClockConfig.top,
+                    child: IgnorePointer(
+                      child: Align(
+                        alignment: ClockConfig.align == 'left'
+                            ? Alignment.centerLeft
+                            : ClockConfig.align == 'right'
+                            ? Alignment.centerRight
+                            : Alignment.center,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: PersistentClock(
+                            controller:
+                                videoDetailController.plPlayerController,
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
           ),
 
         ?overlay,

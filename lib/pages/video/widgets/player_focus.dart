@@ -19,8 +19,6 @@ import 'package:material_ui/material_ui.dart';
 /// 遥控器功能菜单状态（单播放页场景，文件级即可）
 final RxInt _remoteMenuIndex = 0.obs;
 final RxBool _remoteMenuOpen = false.obs;
-Timer? _okTimer;
-DateTime? _lastOkTime;
 const List<String> _remoteMenuItems = ['倍速', '字幕', '全屏'];
 
 /// 播放页外层按键焦点（控制条收起后交还给它）
@@ -256,33 +254,16 @@ class PlayerFocus extends StatelessWidget {
       return true;
     }
 
-    // 遥控器 OK 键：单击唤出控制条并选中第一个按钮；双击打开遥控菜单
+    // 遥控器 OK 键：直接播放/暂停，不移动焦点（焦点在控制条按钮上时由按钮自己处理）
     if (key == LogicalKeyboardKey.select || key == LogicalKeyboardKey.enter) {
+      if (plPlayerController.barFocus.hasFocus()) {
+        return false;
+      }
       if (event is KeyDownEvent) {
-        final now = DateTime.now();
-        final isDouble =
-            _lastOkTime != null &&
-            now.difference(_lastOkTime!).inMilliseconds < 350;
-        _lastOkTime = now;
-        if (isDouble) {
-          _okTimer?.cancel();
-          _okTimer = null;
-          // 菜单接管按键，先收起控制条并把焦点交还外层
-          plPlayerController.controls = false;
-          plPlayerController.barFocus.release();
-          _remoteMenuIndex.value = 0;
-          _remoteMenuOpen.value = true;
-          return true;
-        }
-        // 单击：暂停/继续播放，同时唤出控制条，焦点落到第一个按钮（播放/暂停）
         if (hasPlayer) {
           plPlayerController.onDoubleTapCenter();
         }
         plPlayerController.controls = true;
-        plPlayerController.barFocus.focusFirst();
-      } else if (event is KeyUpEvent) {
-        _okTimer?.cancel();
-        _okTimer = null;
       }
       return true;
     }

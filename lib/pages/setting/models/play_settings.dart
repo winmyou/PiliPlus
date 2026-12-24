@@ -15,6 +15,7 @@ import 'package:PiliPlus/plugin/pl_player/models/fullscreen_mode.dart';
 import 'package:PiliPlus/plugin/pl_player/models/play_repeat.dart';
 import 'package:PiliPlus/services/service_locator.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
+import 'package:PiliPlus/utils/clock_config.dart';
 import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
@@ -87,6 +88,20 @@ List<SettingsModel> get playSettings => [
     leading: Icon(Icons.photo_camera_outlined),
     setKey: SettingBoxKey.showFsScreenshotBtn,
     defaultVal: true,
+  ),
+  SwitchModel(
+    title: '常驻时间显示',
+    subtitle: '播放画面常驻显示进度和时钟，独立于控制条',
+    leading: const Icon(Icons.schedule_outlined),
+    setKey: SettingBoxKey.showPersistentClock,
+    defaultVal: true,
+    onChanged: (v) => ClockConfig.setEnabled(v),
+  ),
+  NormalModel(
+    title: '常驻时间字号',
+    leading: const Icon(Icons.format_size),
+    getSubtitle: () => '当前:「${ClockConfig.fontSize.toInt()}」',
+    onTap: _showClockFontSizeDialog,
   ),
   SwitchModel(
     title: '全屏显示电池电量',
@@ -658,5 +673,26 @@ Future<void> audioNormalization(
       }
       setState();
     }
+  }
+}
+
+Future<void> _showClockFontSizeDialog(
+  BuildContext context,
+  VoidCallback setState,
+) async {
+  final res = await showDialog<double>(
+    context: context,
+    builder: (context) => SliderDialog(
+      title: const Text('常驻时间字号'),
+      min: 10.0,
+      max: 40.0,
+      divisions: 30,
+      precise: 0,
+      value: ClockConfig.fontSize,
+    ),
+  );
+  if (res != null) {
+    await ClockConfig.setFontSize(res);
+    setState();
   }
 }

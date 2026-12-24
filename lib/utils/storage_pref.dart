@@ -836,6 +836,12 @@ abstract final class Pref {
   static bool get enableLongShowControl =>
       _setting.get(SettingBoxKey.enableLongShowControl, defaultValue: false);
 
+  static bool get showPersistentClock =>
+      _setting.get(SettingBoxKey.showPersistentClock, defaultValue: true);
+
+  static double get clockFontSize =>
+      _setting.get(SettingBoxKey.clockFontSize, defaultValue: 28.0);
+
   static double get bufferSize =>
       _setting.get(SettingBoxKey.bufferSize, defaultValue: 4.0);
 

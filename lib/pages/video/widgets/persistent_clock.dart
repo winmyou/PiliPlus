@@ -57,17 +57,16 @@ class _PersistentClockState extends State<PersistentClock> {
 
   @override
   Widget build(BuildContext context) {
-    final style = TextStyle(
-      color: ClockConfig.color,
-      fontSize: ClockConfig.fontSize,
-      fontWeight: FontWeight.w600,
-      shadows: const [
-        Shadow(blurRadius: 2, color: Color(0xCC000000)),
-        Shadow(blurRadius: 6, color: Color(0x99000000)),
-      ],
-    );
-
     return Obx(() {
+      final style = TextStyle(
+        color: ClockConfig.color,
+        fontSize: ClockConfig.fontSizeRx.value,
+        fontWeight: FontWeight.w600,
+        shadows: const [
+          Shadow(blurRadius: 2, color: Color(0xCC000000)),
+          Shadow(blurRadius: 6, color: Color(0x99000000)),
+        ],
+      );
       final pos = formatHms(widget.controller.position.value);
       final dur = formatHms(widget.controller.duration.value);
       final progress = dur == '0:00:00' ? pos : '$pos / $dur';
