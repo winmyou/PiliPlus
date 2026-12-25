@@ -65,10 +65,11 @@ class BarFocusRegistry {
     final list = <FocusNode>[];
     for (final node in nodes) {
       final ctx = node.context;
+      // 只排除真正不在树上的节点；能 build 出来的按钮就算可见，
+      // 条件渲染隐藏的按钮本来就不会注册，不需要再按尺寸猜
       if (ctx == null || !ctx.mounted) continue;
       final box = ctx.findRenderObject();
-      if (box is! RenderBox || !box.attached || !box.hasSize) continue;
-      if (box.size.width <= 0 || box.size.height <= 0) continue;
+      if (box is! RenderBox || !box.attached) continue;
       list.add(node);
     }
     final seq = {for (var i = 0; i < list.length; i++) list[i]: i};
@@ -90,6 +91,18 @@ class BarFocusRegistry {
   }
 
   bool contains(FocusNode? node) => node != null && nodes.contains(node);
+
+  /// 算出“当前停在第几个”：优先按真实焦点，其次用内部下标，
+  /// 两者都不成立才返回 -1（由调用方决定从头还是从尾开始）。
+  int _resolveIndex(List<FocusNode> list) {
+    final i = list.indexOf(FocusManager.instance.primaryFocus);
+    if (i >= 0) {
+      _index = i;
+      return i;
+    }
+    if (_index >= 0 && _index < list.length) return _index;
+    return -1;
+  }
 
   /// 把下标同步到真实焦点所在的按钮（鼠标点击、别的逻辑改焦点时用），
   /// 焦点不在链表里就保留原下标。
@@ -119,12 +132,12 @@ class BarFocusRegistry {
       _index = -1;
       return;
     }
-    syncIndex();
-    if (_index < 0) {
+    final i = _resolveIndex(list);
+    if (i < 0) {
       focusAt(0);
       return;
     }
-    focusAt((_index + 1) % list.length);
+    focusAt((i + 1) % list.length);
   }
 
   /// 向左移动一格，到开头回到末尾
@@ -134,12 +147,12 @@ class BarFocusRegistry {
       _index = -1;
       return;
     }
-    syncIndex();
-    if (_index < 0) {
+    final i = _resolveIndex(list);
+    if (i < 0) {
       focusAt(list.length - 1);
       return;
     }
-    focusAt((_index - 1 + list.length) % list.length);
+    focusAt((i - 1 + list.length) % list.length);
   }
 
   /// 当前是否停在控制条按钮上
