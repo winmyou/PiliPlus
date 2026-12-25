@@ -51,6 +51,47 @@ class _MediaPageState extends CommonPageState<MinePage>
   late Color secondary;
   ColorScheme get colorScheme => theme.colorScheme;
 
+  // 遥控器：进入「我的」后直接把焦点交给第一条观看记录
+  final FocusNode _firstHistoryNode = FocusNode(debugLabel: 'mine_first_history');
+  final GlobalKey _firstHistoryKey = GlobalKey();
+  bool _pendingHistoryFocus = false;
+  Worker? _navWorker;
+
+  @override
+  void initState() {
+    super.initState();
+    _navWorker = ever<int>(_mainController.selectedIndex, (index) {
+      if (index < 0 || index >= _mainController.navigationBars.length) return;
+      if (_mainController.navigationBars[index] != NavigationBarType.mine) return;
+      _pendingHistoryFocus = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _tryFocusHistory());
+    });
+  }
+
+  @override
+  void dispose() {
+    _navWorker?.dispose();
+    _firstHistoryNode.dispose();
+    super.dispose();
+  }
+
+  void _tryFocusHistory() {
+    if (!mounted || !_pendingHistoryFocus) return;
+    // 只有遥控器/键盘操作时才抢焦点，手机触摸不打扰
+    if (FocusManager.instance.highlightMode != FocusHighlightMode.traditional) {
+      return;
+    }
+    final ctx = _firstHistoryKey.currentContext;
+    if (ctx == null) return;
+    _pendingHistoryFocus = false;
+    _firstHistoryNode.requestFocus();
+    Scrollable.ensureVisible(
+      ctx,
+      alignment: 0.45,
+      duration: const Duration(milliseconds: 150),
+    );
+  }
+
   @override
   bool get wantKeepAlive => true;
 
@@ -437,7 +478,7 @@ class _MediaPageState extends CommonPageState<MinePage>
     return _buildTab(
       .favorite,
       controller.favCtr!,
-      itemBuilder: (element) => FavFolderItem(
+      itemBuilder: (element, _) => FavFolderItem(
         item: element,
         onPop: () => _autoRefresh(controller.favCtr!),
       ),
@@ -451,9 +492,10 @@ class _MediaPageState extends CommonPageState<MinePage>
     return _buildTab(
       .history,
       controller.historyCtr!,
-      itemBuilder: (element) => MineHistoryItem(
+      itemBuilder: (element, index) => MineHistoryItem(
         item: element,
         onPop: () => _autoRefresh(controller.historyCtr!),
+        focusNode: index == 0 ? _firstHistoryNode : null,
       ),
       onPushDetail: () => Get.toNamed(
         '/history',
@@ -465,7 +507,7 @@ class _MediaPageState extends CommonPageState<MinePage>
     return _buildTab(
       .later,
       controller.laterCtr!,
-      itemBuilder: (element) => MineLaterItem(
+      itemBuilder: (element, _) => MineLaterItem(
         item: element,
         onPop: () => _autoRefresh(controller.laterCtr!),
       ),
@@ -479,7 +521,7 @@ class _MediaPageState extends CommonPageState<MinePage>
     return _buildTab(
       .sub,
       controller.subCtr!,
-      itemBuilder: (element) => MineSubItem(
+      itemBuilder: (element, _) => MineSubItem(
         item: element,
         onPop: () => _autoRefresh(controller.subCtr!),
       ),
@@ -492,7 +534,7 @@ class _MediaPageState extends CommonPageState<MinePage>
   Widget _buildTab<R, T>(
     MineTabType tab,
     MineRefreshMixin<R, T> tabCtr, {
-    required Widget Function(T element) itemBuilder,
+    required Widget Function(T element, int index) itemBuilder,
     required VoidCallback onPushDetail,
   }) {
     final Widget child;
@@ -514,7 +556,17 @@ class _MediaPageState extends CommonPageState<MinePage>
               if (index == response.length - 1) {
                 tabCtr.onLoadMore();
               }
-              return SizedBox(width: 180, child: itemBuilder(response[index]));
+              final first = tab == MineTabType.history && index == 0;
+              if (first && _pendingHistoryFocus) {
+                WidgetsBinding.instance.addPostFrameCallback(
+                  (_) => _tryFocusHistory(),
+                );
+              }
+              return SizedBox(
+                key: first ? _firstHistoryKey : null,
+                width: 180,
+                child: itemBuilder(response[index], index),
+              );
             },
             scrollDirection: .horizontal,
             separatorBuilder: (_, _) => const SizedBox(width: 14),

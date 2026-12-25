@@ -136,6 +136,13 @@ class ClockConfig {
   }
 
   static Future<void> load() async {
+    // 开关状态只认设置箱，先恢复；不能因为 clock.json 建不出来就停在默认 true
+    try {
+      enabledRx.value = Pref.showPersistentClock;
+      fontSizeRx.value = Pref.clockFontSize;
+    } catch (e) {
+      debugPrint('clock.json load switch error: $e');
+    }
     try {
       if (!await _resolveDirs()) return;
 
@@ -154,8 +161,6 @@ class ClockConfig {
       final raw = await target.readAsString();
       final m = jsonDecode(raw);
       if (m is! Map) return;
-      enabledRx.value = Pref.showPersistentClock;
-      fontSizeRx.value = Pref.clockFontSize;
       if (m['top'] is num) {
         top = (m['top'] as num).toDouble();
       }

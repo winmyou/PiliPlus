@@ -1,3 +1,4 @@
+import 'package:PiliPlus/common/style.dart';
 import 'package:PiliPlus/common/widgets/image/network_img_layer.dart';
 import 'package:PiliPlus/models_new/history/list.dart';
 import 'package:PiliPlus/pages/history/widgets/item.dart' show onPushHistory;
@@ -8,17 +9,20 @@ class MineHistoryItem extends StatelessWidget {
     super.key,
     required this.item,
     required this.onPop,
+    this.focusNode,
   });
 
   final HistoryItemModel item;
   final VoidCallback onPop;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
     final hasDuration = item.hasDuration;
-    return GestureDetector(
+    return InkWell(
+      focusNode: focusNode,
+      borderRadius: Style.mdRadius,
       onTap: () => onPushHistory(item).whenComplete(onPop),
-      behavior: .opaque,
       child: Column(
         crossAxisAlignment: .start,
         children: [
