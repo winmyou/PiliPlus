@@ -58,11 +58,11 @@ class _MenuBtnState<T> extends State<MenuBtn<T>> {
     if (_registry == null) return KeyEventResult.ignored;
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.arrowLeft) {
-      if (event is KeyDownEvent) _registry?.movePrev(_node);
+      if (event is KeyDownEvent) _registry?.movePrev();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowRight) {
-      if (event is KeyDownEvent) _registry?.moveNext(_node);
+      if (event is KeyDownEvent) _registry?.moveNext();
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.select ||

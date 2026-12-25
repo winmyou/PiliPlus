@@ -9,6 +9,10 @@ class BarFocusRegistry {
   /// 控件在控制条上的固定位置（越小越靠左/越靠前）
   final Map<FocusNode, int> _order = <FocusNode, int>{};
 
+  /// 当前选中项在“可见按钮数组”里的下标，-1 表示不在控制条上。
+  /// 自己维护下标，不靠反查 primaryFocus，避免焦点漂移时跳首尾。
+  int _index = -1;
+
   /// 控制条收起后，焦点交还给播放页外层节点
   FocusNode? returnNode;
 
@@ -18,6 +22,7 @@ class BarFocusRegistry {
 
   bool release() {
     final primary = FocusManager.instance.primaryFocus;
+    _index = -1;
     if (primary != null && nodes.contains(primary)) {
       final target = returnNode;
       if (target != null && target.canRequestFocus) {
@@ -35,6 +40,9 @@ class BarFocusRegistry {
     return primary != null && nodes.contains(primary);
   }
 
+  /// 控制条展开且焦点在按钮上（真正该由按钮处理方向键的状态）
+  bool get active => visible && hasFocus();
+
   void register(FocusNode node, {int order = 0}) {
     if (!nodes.contains(node)) nodes.add(node);
     _order[node] = order;
@@ -45,7 +53,11 @@ class BarFocusRegistry {
     _order.remove(node);
   }
 
-  void clear() => nodes.clear();
+  void clear() {
+    nodes.clear();
+    _order.clear();
+    _index = -1;
+  }
 
   /// 当前真正渲染出来的可见按钮（隐藏的自动跳过），
   /// 按控件在控制条上的固定位置排序，不受 build 时机影响。
@@ -79,34 +91,59 @@ class BarFocusRegistry {
 
   bool contains(FocusNode? node) => node != null && nodes.contains(node);
 
-  void focusFirst() {
-    final node = first;
-    if (node != null) node.requestFocus();
+  /// 把下标同步到真实焦点所在的按钮（鼠标点击、别的逻辑改焦点时用），
+  /// 焦点不在链表里就保留原下标。
+  void syncIndex() {
+    final i = ordered().indexOf(FocusManager.instance.primaryFocus);
+    if (i >= 0) _index = i;
   }
 
-  /// 向右移动一格，到末尾回到开头
-  void moveNext(FocusNode? current) {
+  /// 聚焦第 [i] 个可见按钮（越界自动钳制）
+  void focusAt(int i) {
     final list = ordered();
-    if (list.isEmpty) return;
-    final i = current == null ? -1 : list.indexOf(current);
-    if (i < 0) {
-      list.first.requestFocus();
+    if (list.isEmpty) {
+      _index = -1;
       return;
     }
-    list[(i + 1) % list.length].requestFocus();
+    _index = i < 0 ? 0 : (i >= list.length ? list.length - 1 : i);
+    list[_index].requestFocus();
+  }
+
+  /// 唤起控制条时聚焦第一个可见按钮
+  void focusFirst() => focusAt(0);
+
+  /// 向右移动一格，到末尾回到开头
+  void moveNext() {
+    final list = ordered();
+    if (list.isEmpty) {
+      _index = -1;
+      return;
+    }
+    syncIndex();
+    if (_index < 0) {
+      focusAt(0);
+      return;
+    }
+    focusAt((_index + 1) % list.length);
   }
 
   /// 向左移动一格，到开头回到末尾
-  void movePrev(FocusNode? current) {
+  void movePrev() {
     final list = ordered();
-    if (list.isEmpty) return;
-    final i = current == null ? 0 : list.indexOf(current);
-    if (i < 0) {
-      list.last.requestFocus();
+    if (list.isEmpty) {
+      _index = -1;
       return;
     }
-    list[(i - 1 + list.length) % list.length].requestFocus();
+    syncIndex();
+    if (_index < 0) {
+      focusAt(list.length - 1);
+      return;
+    }
+    focusAt((_index - 1 + list.length) % list.length);
   }
+
+  /// 当前是否停在控制条按钮上
+  bool get hasIndex => _index >= 0;
 }
 
 class BarFocusScope extends InheritedWidget {

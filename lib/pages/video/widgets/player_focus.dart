@@ -284,13 +284,9 @@ class PlayerFocus extends StatelessWidget {
           key == LogicalKeyboardKey.arrowRight) {
         if (event is KeyDownEvent) {
           if (key == LogicalKeyboardKey.arrowLeft) {
-            plPlayerController.barFocus.movePrev(
-              FocusManager.instance.primaryFocus,
-            );
+            plPlayerController.barFocus.movePrev();
           } else {
-            plPlayerController.barFocus.moveNext(
-              FocusManager.instance.primaryFocus,
-            );
+            plPlayerController.barFocus.moveNext();
           }
         }
         return true;
