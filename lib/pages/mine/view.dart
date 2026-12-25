@@ -54,7 +54,9 @@ class _MediaPageState extends CommonPageState<MinePage>
   // 遥控器：进入「我的」后直接把焦点交给第一条观看记录
   final FocusNode _firstHistoryNode = FocusNode(debugLabel: 'mine_first_history');
   final GlobalKey _firstHistoryKey = GlobalKey();
+  final ScrollController _scrollController = ScrollController();
   bool _pendingHistoryFocus = false;
+  bool _focusing = false;
   Worker? _navWorker;
 
   @override
@@ -63,8 +65,22 @@ class _MediaPageState extends CommonPageState<MinePage>
     _navWorker = ever<int>(_mainController.selectedIndex, (index) {
       if (index < 0 || index >= _mainController.navigationBars.length) return;
       if (_mainController.navigationBars[index] != NavigationBarType.mine) return;
-      _pendingHistoryFocus = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _tryFocusHistory());
+      _markPending();
+    });
+    // 页面是懒创建：如果挂载时就已经在「我的」，那次切换不会再触发监听
+    if (_isMineSelected) _markPending();
+  }
+
+  bool get _isMineSelected {
+    final index = _mainController.selectedIndex.value;
+    if (index < 0 || index >= _mainController.navigationBars.length) return false;
+    return _mainController.navigationBars[index] == NavigationBarType.mine;
+  }
+
+  void _markPending() {
+    _pendingHistoryFocus = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _tryFocusHistory();
     });
   }
 
@@ -72,24 +88,53 @@ class _MediaPageState extends CommonPageState<MinePage>
   void dispose() {
     _navWorker?.dispose();
     _firstHistoryNode.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
-  void _tryFocusHistory() {
-    if (!mounted || !_pendingHistoryFocus) return;
-    // 只有遥控器/键盘操作时才抢焦点，手机触摸不打扰
+  /// 观看记录在页面下方，列表懒加载：没滚到那里卡片就没被创建，拿不到焦点。
+  /// 所以这里一点点往下滚，直到卡片出现再把焦点交给它。
+  Future<void> _tryFocusHistory() async {
+    if (!mounted || !_pendingHistoryFocus || _focusing) return;
+    // 只有遥控器/键盘操作时才抢焦点，触摸时不打扰
     if (FocusManager.instance.highlightMode != FocusHighlightMode.traditional) {
       return;
     }
-    final ctx = _firstHistoryKey.currentContext;
-    if (ctx == null) return;
-    _pendingHistoryFocus = false;
-    _firstHistoryNode.requestFocus();
-    Scrollable.ensureVisible(
-      ctx,
-      alignment: 0.45,
-      duration: const Duration(milliseconds: 150),
-    );
+    _focusing = true;
+    try {
+      for (var i = 0; i < 16; i++) {
+        if (!mounted || !_pendingHistoryFocus) return;
+        final ctx = _firstHistoryKey.currentContext;
+        if (ctx != null) {
+          _pendingHistoryFocus = false;
+          _firstHistoryNode.requestFocus();
+          if (ctx.mounted) {
+            await Scrollable.ensureVisible(
+              ctx,
+              alignment: 0.45,
+              duration: const Duration(milliseconds: 120),
+            );
+          }
+          return;
+        }
+        if (!_scrollController.hasClients) {
+          await Future<void>.delayed(const Duration(milliseconds: 60));
+          continue;
+        }
+        final pos = _scrollController.position;
+        final next = (pos.pixels + 220)
+            .clamp(pos.minScrollExtent, pos.maxScrollExtent)
+            .toDouble();
+        if (next <= pos.pixels) {
+          // 已经到底还没有卡片：可能是数据还没加载，等下次构建再试
+          return;
+        }
+        _scrollController.jumpTo(next);
+        await Future<void>.delayed(const Duration(milliseconds: 60));
+      }
+    } finally {
+      _focusing = false;
+    }
   }
 
   @override
@@ -138,6 +183,7 @@ class _MediaPageState extends CommonPageState<MinePage>
               onRefresh: controller.onRefresh,
               child: onBuild(
                 ListView(
+                  controller: _scrollController,
                   padding: .zero,
                   physics: const AlwaysScrollableScrollPhysics(),
                   children: [
@@ -558,9 +604,9 @@ class _MediaPageState extends CommonPageState<MinePage>
               }
               final first = tab == MineTabType.history && index == 0;
               if (first && _pendingHistoryFocus) {
-                WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => _tryFocusHistory(),
-                );
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  _tryFocusHistory();
+                });
               }
               return SizedBox(
                 key: first ? _firstHistoryKey : null,
