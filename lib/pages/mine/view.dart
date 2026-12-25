@@ -21,6 +21,7 @@ import 'package:PiliPlus/pages/mine/widgets/item_layout.dart';
 import 'package:PiliPlus/pages/mine/widgets/later_item.dart';
 import 'package:PiliPlus/pages/mine/widgets/sub_item.dart';
 import 'package:PiliPlus/utils/bili_utils.dart';
+import 'package:PiliPlus/utils/tv_history_focus.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
 import 'package:PiliPlus/utils/extension/num_ext.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
@@ -69,12 +70,19 @@ class _MediaPageState extends CommonPageState<MinePage>
     });
     // 页面是懒创建：如果挂载时就已经在「我的」，那次切换不会再触发监听
     if (_isMineSelected) _markPending();
+    // 供侧栏「我的」按 OK 时调用
+    requestMineHistoryFocus = _requestHistoryFocus;
   }
 
   bool get _isMineSelected {
     final index = _mainController.selectedIndex.value;
     if (index < 0 || index >= _mainController.navigationBars.length) return false;
     return _mainController.navigationBars[index] == NavigationBarType.mine;
+  }
+
+  void _requestHistoryFocus() {
+    _pendingHistoryFocus = true;
+    _tryFocusHistory();
   }
 
   void _markPending() {
@@ -86,6 +94,9 @@ class _MediaPageState extends CommonPageState<MinePage>
 
   @override
   void dispose() {
+    if (requestMineHistoryFocus == _requestHistoryFocus) {
+      requestMineHistoryFocus = null;
+    }
     _navWorker?.dispose();
     _firstHistoryNode.dispose();
     _scrollController.dispose();
@@ -96,10 +107,8 @@ class _MediaPageState extends CommonPageState<MinePage>
   /// 所以这里一点点往下滚，直到卡片出现再把焦点交给它。
   Future<void> _tryFocusHistory() async {
     if (!mounted || !_pendingHistoryFocus || _focusing) return;
-    // 只有遥控器/键盘操作时才抢焦点，触摸时不打扰
-    if (FocusManager.instance.highlightMode != FocusHighlightMode.traditional) {
-      return;
-    }
+    // 注意：App 刚起来时 FocusManager 还停在 touch 模式，
+    // 用 highlightMode 判断会导致开机第一次进「我的」直接不聚焦，这里不再判断。
     _focusing = true;
     try {
       for (var i = 0; i < 16; i++) {

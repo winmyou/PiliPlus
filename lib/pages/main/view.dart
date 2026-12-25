@@ -16,6 +16,7 @@ import 'package:PiliPlus/utils/desktop/window_controller.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/mobile_observer.dart';
 import 'package:PiliPlus/utils/platform_utils.dart';
+import 'package:PiliPlus/utils/tv_history_focus.dart';
 import 'package:PiliPlus/utils/storage.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -293,7 +294,14 @@ class _MainAppState extends PopScopeState<MainApp>
           labelType: _mainController.hideSideBarLabel ? .none : .selected,
           leading: userAndSearchVertical(),
           backgroundColor: Colors.transparent,
-          onDestinationSelected: _mainController.setIndex,
+          onDestinationSelected: (index) {
+            _mainController.setIndex(index);
+            // 已经停在「我的」时按 OK，直接跳到第一条观看记录
+            if (_mainController.navigationBars[index] ==
+                NavigationBarType.mine) {
+              requestMineHistoryFocus?.call();
+            }
+          },
           selectedIndex: _mainController.selectedIndex.value,
           destinations: _mainController.navigationBars
               .map(
