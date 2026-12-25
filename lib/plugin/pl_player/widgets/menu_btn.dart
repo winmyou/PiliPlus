@@ -39,11 +39,12 @@ class _MenuBtnState<T> extends State<MenuBtn<T>> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final registry = BarFocusScope.maybeOf(context);
-    if (registry != null && registry != _registry) {
+    if (registry == null) return;
+    if (registry != _registry) {
       _registry?.unregister(_node);
       _registry = registry;
-      registry.register(_node);
     }
+    registry.register(_node, order: BarOrderScope.maybeOf(context) ?? 0);
   }
 
   @override
@@ -105,8 +106,6 @@ class _MenuBtnState<T> extends State<MenuBtn<T>> {
 
   @override
   Widget build(BuildContext context) {
-    // 每帧按当前渲染顺序刷新焦点链表，隐藏的按钮会在读取时被过滤掉
-    _registry?.register(_node);
     Widget child = GestureDetector(
       onTap: _open,
       behavior: HitTestBehavior.opaque,

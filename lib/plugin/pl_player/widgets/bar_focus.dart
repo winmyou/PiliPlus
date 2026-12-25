@@ -6,6 +6,9 @@ import 'package:material_ui/material_ui.dart';
 class BarFocusRegistry {
   final List<FocusNode> nodes = <FocusNode>[];
 
+  /// 控件在控制条上的固定位置（越小越靠左/越靠前）
+  final Map<FocusNode, int> _order = <FocusNode, int>{};
+
   /// 控制条收起后，焦点交还给播放页外层节点
   FocusNode? returnNode;
 
@@ -32,20 +35,20 @@ class BarFocusRegistry {
     return primary != null && nodes.contains(primary);
   }
 
-  /// 每帧按实际构建顺序登记：已存在的先移除再追加，
-  /// 这样链表顺序始终等于控制条当前的渲染顺序（按钮显隐、顺序调整都会跟随）。
-  void register(FocusNode node) {
-    nodes.remove(node);
-    nodes.add(node);
+  void register(FocusNode node, {int order = 0}) {
+    if (!nodes.contains(node)) nodes.add(node);
+    _order[node] = order;
   }
 
   void unregister(FocusNode node) {
     nodes.remove(node);
+    _order.remove(node);
   }
 
   void clear() => nodes.clear();
 
-  /// 当前真正渲染出来的可见按钮，按渲染顺序排列（隐藏的自动跳过）
+  /// 当前真正渲染出来的可见按钮（隐藏的自动跳过），
+  /// 按控件在控制条上的固定位置排序，不受 build 时机影响。
   List<FocusNode> ordered() {
     final list = <FocusNode>[];
     for (final node in nodes) {
@@ -56,6 +59,11 @@ class BarFocusRegistry {
       if (box.size.width <= 0 || box.size.height <= 0) continue;
       list.add(node);
     }
+    final seq = {for (var i = 0; i < list.length; i++) list[i]: i};
+    list.sort((a, b) {
+      final c = (_order[a] ?? 0).compareTo(_order[b] ?? 0);
+      return c != 0 ? c : seq[a]!.compareTo(seq[b]!);
+    });
     return list;
   }
 
@@ -119,4 +127,23 @@ class BarFocusScope extends InheritedWidget {
   @override
   bool updateShouldNotify(BarFocusScope oldWidget) =>
       registry != oldWidget.registry;
+}
+
+/// 给控制条上的每个按钮标注它在控制条上的固定位置
+class BarOrderScope extends InheritedWidget {
+  const BarOrderScope({
+    super.key,
+    required this.order,
+    required super.child,
+  });
+
+  final int order;
+
+  static int? maybeOf(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<BarOrderScope>()?.order;
+  }
+
+  @override
+  bool updateShouldNotify(BarOrderScope oldWidget) =>
+      order != oldWidget.order;
 }

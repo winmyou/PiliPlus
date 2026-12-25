@@ -864,11 +864,23 @@ class _PLVideoPlayerState extends State<PLVideoPlayer>
         child: PlayerBar(
           left: Row(
             mainAxisSize: .min,
-            children: userSpecifyItemLeft.map(progressWidget).toList(),
+            children: [
+              for (var i = 0; i < userSpecifyItemLeft.length; i++)
+                BarOrderScope(
+                  order: i,
+                  child: progressWidget(userSpecifyItemLeft[i]),
+                ),
+            ],
           ),
           right: Row(
             mainAxisSize: .min,
-            children: userSpecifyItemRight.map(progressWidget).toList(),
+            children: [
+              for (var i = 0; i < userSpecifyItemRight.length; i++)
+                BarOrderScope(
+                  order: 100 + i,
+                  child: progressWidget(userSpecifyItemRight[i]),
+                ),
+            ],
           ),
         ),
       );
