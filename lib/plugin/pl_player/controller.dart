@@ -507,7 +507,8 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
         16 * (isFullScreen.value ? subtitleFontScaleFS : subtitleFontScale),
     letterSpacing: 0.1,
     wordSpacing: 0.1,
-    color: Colors.white,
+    // 默认绿色：白色字幕在亮画面上看不清
+    color: const Color(0xFF00E676),
     fontWeight: FontWeight.values[subtitleFontWeight],
     backgroundColor: subtitleBgOpacity == 0
         ? null
