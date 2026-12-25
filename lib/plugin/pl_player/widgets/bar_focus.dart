@@ -95,7 +95,8 @@ class BarFocusRegistry {
   /// 算出“当前停在第几个”：优先按真实焦点，其次用内部下标，
   /// 两者都不成立才返回 -1（由调用方决定从头还是从尾开始）。
   int _resolveIndex(List<FocusNode> list) {
-    final i = list.indexOf(FocusManager.instance.primaryFocus);
+    final primary = FocusManager.instance.primaryFocus;
+    final i = primary == null ? -1 : list.indexOf(primary);
     if (i >= 0) {
       _index = i;
       return i;
@@ -107,7 +108,9 @@ class BarFocusRegistry {
   /// 把下标同步到真实焦点所在的按钮（鼠标点击、别的逻辑改焦点时用），
   /// 焦点不在链表里就保留原下标。
   void syncIndex() {
-    final i = ordered().indexOf(FocusManager.instance.primaryFocus);
+    final primary = FocusManager.instance.primaryFocus;
+    if (primary == null) return;
+    final i = ordered().indexOf(primary);
     if (i >= 0) _index = i;
   }
 
